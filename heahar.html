@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>رجال — الشريط العلوي</title>
+
+  <!-- أمان: قصر الموارد على المحلي -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data:; font-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'self'">
+  <meta name="color-scheme" content="dark light" />
+
+  <style>
+    :root{
+      --rg-bg:#0b1014; --rg-ink:#eaecef; --rg-ink-d:#b7c0cc;
+      --rg-gold:#D4AF37; --rg-accent:#00A8A8;
+      --rg-card:#121821; --rg-ring:#233043;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--rg-bg);color:var(--rg-ink);font-family:system-ui,"Segoe UI",Tahoma,Arial}
+    a{color:inherit;text-decoration:none}
+    .bar{position:sticky;top:0;z-index:50;background:linear-gradient(180deg,#0b1014 0%,#0b1014cc 100%);border-bottom:1px solid var(--rg-ring);backdrop-filter:blur(8px)}
+    .wrap{max-width:1200px;margin:auto;padding:12px 16px;display:flex;align-items:center;gap:12px}
+    .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.5px}
+    .dot{width:10px;height:10px;border-radius:50%;background:var(--rg-gold);box-shadow:0 0 18px var(--rg-gold)}
+    nav{margin-inline-start:auto;display:flex;align-items:center;gap:18px}
+    nav a{opacity:.9} nav a:hover{opacity:1}
+    .search{display:flex;align-items:center;gap:8px;background:var(--rg-card);border:1px solid var(--rg-ring);border-radius:999px;padding:6px 10px}
+    .search input{all:unset;direction:rtl;width:180px;color:var(--rg-ink);font-size:14px}
+    .menu-btn{display:none}
+    @media (max-width:820px){
+      nav{display:none}
+      .menu-btn{display:inline-flex;margin-inline-start:auto;border:1px solid var(--rg-ring);padding:6px 10px;border-radius:10px}
+      #drawer{position:fixed;inset-inline:0;top:56px;background:var(--rg-card);border-top:1px solid var(--rg-ring);display:none;flex-direction:column;gap:10px;padding:12px 16px}
+      #drawer a{padding:10px;border-radius:8px;background:#0e141c}
+      #drawer .search{width:100%}
+    }
+  </style>
+</head>
+<body>
+  <header class="bar" role="banner">
+    <div class="wrap">
+      <div class="brand" aria-label="شعار رجال">
+        <span class="dot" aria-hidden="true"></span><span>رجال</span>
+      </div>
+
+      <nav aria-label="روابط أساسية">
+        <a href="inder.html">الرئيسية</a>
+        <a href="#new">جديدنا</a>
+        <a href="#offers">عروض</a>
+        <a href="contact.html">تواصل</a>
+        <form class="search" id="headerSearch" role="search" aria-label="بحث سريع">
+          <input name="q" inputmode="search" placeholder="ابحث عن: ساعات، عطور…" maxlength="40" />
+          <button type="submit" title="بحث" aria-label="بحث">🔍</button>
+        </form>
+        <!-- تمت إزالة زر اطلب الآن -->
+      </nav>
+
+      <button class="menu-btn" id="menuBtn" aria-expanded="false" aria-controls="drawer">القائمة ☰</button>
+    </div>
+
+    <div id="drawer" role="dialog" aria-label="القائمة">
+      <a href="inder.html">الرئيسية</a>
+      <a href="#new">جديدنا</a>
+      <a href="#offers">عروض</a>
+      <a href="contact.html">تواصل</a>
+      <form class="search" id="drawerSearch" role="search" aria-label="بحث سريع">
+        <input name="q" inputmode="search" placeholder="ابحث عن منتج…" maxlength="40" />
+        <button type="submit" title="بحث" aria-label="بحث">🔍</button>
+      </form>
+      <!-- تمت إزالة زر اطلب الآن -->
+    </div>
+  </header>
+
+  <script>
+    (function(){
+      const btn=document.getElementById('menuBtn');
+      const drawer=document.getElementById('drawer');
+      btn?.addEventListener('click',()=>{
+        const open=drawer.style.display==='flex';
+        drawer.style.display=open?'none':'flex';
+        btn.setAttribute('aria-expanded', String(!open));
+      });
+      function sanitize(t){return String(t||'').replace(/[<>]/g,'').trim().slice(0,40)}
+      function hook(form){
+        form?.addEventListener('submit',(e)=>{
+          e.preventDefault();
+          const q=sanitize(new FormData(form).get('q'));
+          if(q.length<2){alert('اكتب كلمتين على الأقل للبحث.');return;}
+          location.href='inder.html#search='+encodeURIComponent(q);
+        });
+      }
+      hook(document.getElementById('headerSearch'));
+      hook(document.getElementById('drawerSearch'));
+    })();
+  </script>
+</body>
+</html>

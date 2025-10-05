@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>رجال — تواصل معنا</title>
+
+  <!-- أمان: قصر الموارد على المصدر المحلي -->
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; img-src 'self' data:; font-src 'self'; media-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'self'">
+  <meta name="color-scheme" content="dark light" />
+
+  <style>
+    :root{
+      --rg-bg:#0b1014; --rg-ink:#eaecef; --rg-ink-d:#b7c0cc;
+      --rg-gold:#D4AF37; --rg-accent:#00A8A8;
+      --rg-card:#121821; --rg-ring:#233043; --ok:#77dd77; --warn:#F0C419;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--rg-bg);color:var(--rg-ink);font-family:system-ui,"Segoe UI",Tahoma,Arial}
+    a{color:inherit;text-decoration:none}
+
+    .wrap{max-width:820px;margin:24px auto;padding:0 16px}
+    .card{background:var(--rg-card);border:1px solid var(--rg-ring);border-radius:16px;overflow:hidden}
+    header.page{padding:16px;border-bottom:1px solid var(--rg-ring);display:flex;align-items:center;gap:10px}
+    header.page h1{margin:0;font-size:22px}
+    form{display:grid;gap:14px;padding:16px}
+    label{display:block;font-size:14px;margin-bottom:6px;color:var(--rg-ink-d)}
+    input[type="text"], textarea{
+      width:100%;background:#0e141c;border:1px solid var(--rg-ring);
+      color:var(--rg-ink);border-radius:12px;padding:10px 12px;font-size:15px
+    }
+    textarea{min-height:120px;resize:vertical}
+    .row{display:grid;gap:14px;grid-template-columns:1fr 1fr}
+    @media (max-width:640px){ .row{grid-template-columns:1fr} }
+    .hint{font-size:12px;color:var(--rg-ink-d)}
+    .err{font-size:12px;color:#ff9b9b;display:none}
+    .actions{display:flex;gap:10px;align-items:center;justify-content:flex-start;padding:0 16px 16px}
+    button{
+      all:unset;cursor:not-allowed;opacity:.6;
+      background:var(--rg-gold);color:#111;padding:10px 16px;border-radius:12px;
+      font-weight:800
+    }
+    button.enabled{cursor:pointer;opacity:1}
+    .ok{color:var(--ok);font-size:13px}
+    .toast{
+      position:fixed;inset-inline:16px;bottom:16px;background:#0e141c;
+      border:1px solid var(--rg-ring);color:var(--rg-ink);
+      padding:10px 12px;border-radius:12px;display:none
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <header class="page">
+        <h1>تواصل معنا</h1>
+        <span class="hint">املأ البيانات التالية وسنعود إليك قريباً</span>
+      </header>
+
+      <form id="contactForm" novalidate>
+        <!-- حقل عسل (مخفي للروبوتات) -->
+        <input type="text" name="company" autocomplete="off" style="position:absolute;left:-9999px;opacity:0;height:0;width:0" tabindex="-1" aria-hidden="true" />
+
+        <div class="row">
+          <div>
+            <label for="name">اسم العميل *</label>
+            <input id="name" name="name" type="text" required
+                   placeholder="مثال: فهد العتيبي" maxlength="60"
+                   autocomplete="name" />
+            <div class="err" id="nameErr">الاسم مطلوب (حتى 60 حرفًا).</div>
+          </div>
+
+          <div>
+            <label for="phone">رقم الجوال *</label>
+            <input id="phone" name="phone" type="text" required
+                   inputmode="numeric" pattern="\\d{1,10}" maxlength="10"
+                   placeholder="أدخل رقمك دون مسافات"
+                   autocomplete="tel" />
+            <div class="hint">الأرقام فقط — بحد أقصى 10 أرقام.</div>
+            <div class="err" id="phoneErr">يجب أن يكون أرقامًا فقط وبطول لا يتجاوز 10.</div>
+          </div>
+        </div>
+
+        <div>
+          <label for="notes">الملاحظات (اختياري)</label>
+          <textarea id="notes" name="notes" maxlength="500" placeholder="اكتب ملاحظاتك هنا (حتى 500 حرف)"></textarea>
+          <div class="hint"><span id="count">0</span>/500</div>
+        </div>
+
+        <div class="actions">
+          <button type="submit" id="sendBtn">إرسال الطلب</button>
+          <span id="status" class="hint"></span>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite">تم الإرسال بنجاح. سنعود إليك قريبًا.</div>
+
+  <script>
+    (function(){
+      const form   = document.getElementById('contactForm');
+      const nameI  = document.getElementById('name');
+      const phoneI = document.getElementById('phone');
+      const notesI = document.getElementById('notes');
+      const nameErr  = document.getElementById('nameErr');
+      const phoneErr = document.getElementById('phoneErr');
+      const sendBtn  = document.getElementById('sendBtn');
+      const status   = document.getElementById('status');
+      const toast    = document.getElementById('toast');
+      const counter  = document.getElementById('count');
+
+      const DIGITS_ONLY = /^\d{1,10}$/;
+
+      function sanitizeText(s){
+        return String(s||'').replace(/[<>]/g,'').trim();
+      }
+
+      function validate(){
+        let ok = true;
+
+        // الاسم
+        const nameV = sanitizeText(nameI.value).slice(0,60);
+        nameI.value = nameV;
+        if(!nameV){ nameErr.style.display='block'; ok=false; } else { nameErr.style.display='none'; }
+
+        // الجوال
+        let phoneV = (phoneI.value||'').replace(/\D/g,'');    // إزالة أي رموز غير أرقام
+        if(phoneV.length > 10) phoneV = phoneV.slice(0,10);
+        phoneI.value = phoneV;
+        if(!DIGITS_ONLY.test(phoneV)){ phoneErr.style.display='block'; ok=false; } else { phoneErr.style.display='none'; }
+
+        // تفعيل/تعطيل زر الإرسال
+        if(ok){ sendBtn.classList.add('enabled'); sendBtn.style.cursor='pointer'; sendBtn.style.opacity='1'; }
+        else { sendBtn.classList.remove('enabled'); sendBtn.style.cursor='not-allowed'; sendBtn.style.opacity='.6'; }
+
+        return ok;
+      }
+
+      // عدّاد الملاحظات
+      function updateCounter(){
+        const v = sanitizeText(notesI.value).slice(0,500);
+        notesI.value = v;
+        counter.textContent = v.length;
+      }
+
+      nameI.addEventListener('input', validate);
+      phoneI.addEventListener('input', validate);
+      notesI.addEventListener('input', updateCounter);
+
+      // منع إدخال غير الأرقام في الجوال
+      phoneI.addEventListener('keypress', (e)=>{
+        const c = e.key;
+        if(!/\d/.test(c)){ e.preventDefault(); }
+      });
+
+      // أول تهيئة
+      updateCounter(); validate();
+
+      // إرسال
+      form.addEventListener('submit', async (e)=>{
+        e.preventDefault();
+        if(!validate()) { status.textContent='يرجى تصحيح الحقول.'; return; }
+
+        // حقل العسل (سبام)
+        if((new FormData(form).get('company')||'') !== ''){ status.textContent='تم رفض الطلب (حماية سبام).'; return; }
+
+        // تحضير البيانات
+        const payload = {
+          name:  sanitizeText(nameI.value),
+          phone: phoneI.value,
+          notes: sanitizeText(notesI.value).slice(0,500),
+          ts:    new Date().toISOString()
+        };
+
+        try{
+          status.textContent='جارٍ الإرسال…';
+
+          // ✳️ اربط هنا لاحقًا بباك-إندك عبر HTTPS + JWT/OAuth2
+          // مثال:
+          // const r = await fetch('/api/contact', {
+          //   method:'POST',
+          //   headers:{'Content-Type':'application/json', 'Authorization':'Bearer <JWT>'},
+          //   body: JSON.stringify(payload),
+          //   credentials:'same-origin'
+          // });
+          // if(!r.ok) throw new Error('HTTP '+r.status);
+
+          // محاكاة نجاح محلي بدون شبكة:
+          await new Promise(res=>setTimeout(res,400));
+
+          status.textContent='';
+          toast.style.display='block';
+          setTimeout(()=>{ toast.style.display='none'; }, 2500);
+          form.reset(); updateCounter(); validate();
+        }catch(err){
+          console.error('contact submit error', err);
+          status.innerHTML = '<span class="ok" style="color:#ff9b9b">تعذّر الإرسال، حاول لاحقًا.</span>';
+        }
+      });
+
+      // “اختبارات وحدة” صغيرة مدمجة للتحقق من التحقق من الجوال
+      ;(function tinyTests(){
+        const cases = ['123','1234567890','12345678901','12a34',''];
+        const expect = [true,true,false,false,false];
+        const got = cases.map(c=>DIGITS_ONLY.test((c||'').replace(/\D/g,'')) && (c.replace(/\D/g,'').length<=10 && c.replace(/\D/g,'').length>=1));
+        console.log('[contact-form tests]', got.every((v,i)=>v===expect[i]) ? 'OK' : 'Check phone validation');
+      })();
+    })();
+  </script>
+</body>
+</html>
